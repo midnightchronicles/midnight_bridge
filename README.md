@@ -6,6 +6,10 @@ A standalone compatibility bridge for midnight studio resources, the community i
 
 - [docs](https://midnightstudios-store.gitbook.io/midnight-studios/midnight_bridge)
 
+## support
+
+-[discord](https://discord.gg/8YpYsafebn)
+
 ## Features
 
 - One `Bridge` API for client and server scripts
