@@ -8,7 +8,7 @@ A standalone compatibility bridge for midnight studio resources, the community i
 
 ## support
 
--[discord](https://discord.gg/8YpYsafebn)
+- [discord](https://discord.gg/8YpYsafebn)
 
 ## Features
 
