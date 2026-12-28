@@ -1,0 +1,1 @@
+-- Shared framework helpers used by provider adapters after they return a table.

@@ -1,0 +1,9 @@
+{
+    "common": {
+        "notification": "Notification",
+        "dispatch": "Dispatch"
+    },
+    "errors": {
+        "no_provider": "No provider is available for this module."
+    }
+}

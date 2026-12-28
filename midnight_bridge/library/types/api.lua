@@ -1,0 +1,116 @@
+---@meta
+--- Midnight Bridge public API. Consumers load `@midnight_bridge/import.lua`
+--- and call the global `Bridge` table, or `exports.midnight_bridge:GetBridge()`.
+--- Framework adapters fire `midnight_bridge:server:playerLoaded` with the player source.
+
+---@class MidnightNotifyData
+---@field title? string
+---@field description? string
+---@field message? string
+---@field type? string
+---@field duration? number
+
+---@class MidnightPlayerSnapshot
+---@field source number
+---@field identifier string
+---@field citizenid string
+---@field name string
+---@field firstname string
+---@field lastname string
+---@field charinfo table
+---@field job table
+---@field metadata table
+---@field PlayerData table
+
+---@class MidnightJobData
+---@field name string
+---@field label string
+---@field grade number
+---@field gradeName string
+---@field onDuty boolean
+---@field isBoss boolean
+---@field payment? number
+
+---@class MidnightInventorySlot
+---@field name string
+---@field slot number
+---@field count number
+---@field metadata table
+
+---@class MidnightFramework
+---@field GetIdentifier fun(src?: number): string|nil
+---@field GetPlayerIdentifier fun(src?: number): string|nil
+---@field GetSourceFromIdentifier fun(identifier: string): number|nil
+---@field GetCharacterName fun(identifier: string): string|nil, string|nil, string|nil
+---@field GetPlayer fun(src: number): MidnightPlayerSnapshot|nil
+---@field GetPlayerName fun(src: number): string|nil, string|nil
+---@field GetFrameworkName fun(): string
+---@field GetJobs fun(): table
+---@field SetJob fun(src: number, name: string, grade?: number): boolean
+---@field GetPlayersByJob fun(jobName: string, duty?: boolean): number[]
+---@field GetPlayerSourcesByJob fun(jobName: string, duty?: boolean): number[]
+---@field GetJob fun(src?: number|MidnightPlayerSnapshot): string|table|nil
+---@field GetJobData fun(src?: number): MidnightJobData|nil
+---@field GetPlayerJobData fun(src?: number): MidnightJobData|nil
+---@field HasJob fun(src: number, job: string, grade?: number, duty?: boolean): boolean
+---@field IsAdmin fun(src: number): boolean
+---@field GetIsFrameworkAdmin fun(src: number): boolean
+---@field RegisterCommand fun(name: string, help: string, params?: table, restricted?: any, cb: function)
+---@field RegisterUsableItem fun(item: string, cb: function)
+---@field GetMoney fun(src: number, account: string): number
+---@field AddMoney fun(src: number, account: string, amount: number, reason?: string): boolean
+---@field RemoveMoney fun(src: number, account: string, amount: number, reason?: string): boolean
+---@field GetAccountBalance fun(src: number, account: string): number
+---@field AddAccountBalance fun(src: number, account: string, amount: number, reason?: string): boolean
+---@field RemoveAccountBalance fun(src: number, account: string, amount: number, reason?: string): boolean
+---@field AddItem fun(src: number, item: string, count: number, metadata?: table, slot?: number): boolean
+---@field RemoveItem fun(src: number, item: string, count: number, metadata?: table, slot?: number): boolean
+---@field IsDead fun(src?: number): boolean
+---@field GetIsPlayerDead fun(src?: number): boolean
+---@field IsLoaded fun(src?: number): boolean
+---@field GetIsPlayerLoaded fun(src?: number): boolean
+---@field GetPlayers fun(): number[]
+---@field GetCitizenId fun(src?: number): string|nil
+---@field AddJobCount fun(src: number, jobName: string, onDuty?: boolean)
+---@field RemoveJobCount fun(src: number, jobName?: string)
+---@field GetJobCount fun(jobName: string): number, number
+---@field GetClosestPlayer fun(coords?: vector3, distance?: number, includeSelf?: boolean): number|nil, number|nil
+---@field getPlayerFromId fun(src: number): MidnightPlayerSnapshot|nil
+
+---@class MidnightInventory
+---@field Items fun(itemName?: string): table|nil
+---@field AddItem fun(inv: number|string, item: string, count: number, metadata?: table, slot?: number): boolean
+---@field RemoveItem fun(inv: number|string, item: string, count: number, metadata?: table, slot?: number): boolean
+---@field GetItemCount fun(inv: number|string, item: string, metadata?: table): number
+---@field HasItem fun(inv: number|string, item: string, count?: number, metadata?: table): boolean
+---@field CanCarryItem fun(inv: number|string, item: string, count: number, metadata?: table): boolean
+---@field GetInventoryItems fun(inv: number|string): MidnightInventorySlot[]
+---@field GetSlot fun(inv: number|string, slot: number): MidnightInventorySlot|nil
+---@field GetItemBySlot fun(inv: number|string, slot: number): MidnightInventorySlot|nil
+---@field SetMetadata fun(inv: number|string, slot: number, metadata: table): boolean
+---@field RegisterStash fun(id: string, label: string, slots: number, maxWeight: number, owner?: any, groups?: table, coords?: any): boolean
+---@field OpenStash fun(src: number, id: string): boolean
+---@field OpenPlayerInventory fun(src: number, target: number): boolean
+---@field GetResourceName fun(): string
+
+---@class MidnightBridge
+---@field Framework MidnightFramework
+---@field Inventory MidnightInventory
+---@field Notify { Send: fun(srcOrData: any, data?: MidnightNotifyData|string, notifyType?: string, duration?: number), SendNotify: fun(srcOrMessage: any, messageOrType?: any, notifyType?: string, duration?: number), SendNotification: fun(srcOrTitle: any, titleOrMessage?: any, messageOrType?: any, notifyType?: string, duration?: number) }
+---@field TextUI { Show: fun(text: string, options?: table), Hide: fun(), IsOpen: fun(): boolean, SetHold: fun(progress: number) }
+---@field Inputs { Open: fun(heading: string, rows: table, options?: table): table|nil, Alert: fun(data: table): string|nil, Close: fun() }
+---@field Input { Open: fun(heading: string, rows: table, options?: table): table|nil, Alert: fun(data: table): string|nil, Close: fun() }
+---@field Callback { Register: fun(name: string, handler: function), Trigger: fun(...), Await: fun(...) }
+---@field Menu { Open: fun(data: table): string|nil, Close: fun(), Register: fun(data: table), Show: fun(id: string), Hide: fun(runOnExit?: boolean), GetOpen: fun(): string|nil, RegisterList: fun(data: table, cb?: function), ShowList: fun(id: string), HideList: fun(runOnClose?: boolean), GetOpenList: fun(): string|nil, SetListOptions: fun(id: string, options: table, index?: number): boolean }
+---@field Progress { Open: fun(data: table): boolean, Circle: fun(data: table): boolean, Active: fun(): boolean, Cancel: fun(), SkillCheck: fun(difficulty: any, inputs?: table): boolean, SkillCheckActive: fun(): boolean, CancelSkillCheck: fun() }
+---@field UI table
+---@field Target table
+---@field Dispatch { SendAlert: fun(src: number, jobs: any, coords: any, data: table, blip?: table, flash?: boolean): boolean }
+---@field Banking { GetAccountMoney: fun(account: string): number, AddAccountMoney: fun(account: string, amount: number, reason?: string): boolean, RemoveAccountMoney: fun(account: string, amount: number, reason?: string): boolean }
+---@field Locale fun(key: string, ...): string
+---@field Language { Locale: fun(key: string, ...): string }
+---@field getPlayerFromId fun(src: number): MidnightPlayerSnapshot|nil
+---@field getJob fun(player: MidnightPlayerSnapshot|number): string|table|nil
+
+---@type MidnightBridge
+Bridge = Bridge
