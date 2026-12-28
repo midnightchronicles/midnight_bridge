@@ -5,7 +5,6 @@ name 'midnight_bridge'
 author 'Midnight studios store'
 description 'Framework-agnostic bridge for Midnight resources'
 version '1.0.0'
-license 'GPL-3.0-only'
 
 dependencies {
     'ox_lib',
