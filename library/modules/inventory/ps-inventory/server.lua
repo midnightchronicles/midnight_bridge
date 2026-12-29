@@ -17,22 +17,22 @@ function inventory.AddItem(id, item, count, metadata, slot)
 end
 
 function inventory.RemoveItem(id, item, count, metadata, slot)
-    if not slot and metadata and type(id) == 'number' then
-        items = inventory.GetInventoryItems(id)
-        for i = 1, #items do
-            entry = items[i]
-            if entry.name == item and MidnightUtil.metadataMatches(entry.metadata, metadata) then
-                slot = entry.slot
-                break
-            end
-        end
+    -- ps-inventory does not check which item is in the slot it is given, so slots are checked here too.
+    if metadata or slot then
+        local plan = InventoryApi.planRemoval(inventory.GetInventoryItems(id), item, count, metadata, slot)
+        return InventoryApi.runRemoval(plan, function(part)
+            return inventory.ps:RemoveItem(id, item, part.count, part.slot, 'midnight_bridge')
+        end, function(part)
+            inventory.AddItem(id, item, part.count, part.metadata, part.slot)
+        end)
     end
-    return inventory.ps:RemoveItem(id, item, count, slot, 'midnight_bridge') and true or false
+    return inventory.ps:RemoveItem(id, item, count, nil, 'midnight_bridge') and true or false
 end
 
 function inventory.GetInventoryItems(id)
-    if type(id) == 'number' and inventory.ps.GetInventory then
-        return inventory.ps:GetInventory(id) or {}
+    local getInventory = type(id) == 'number' and InventoryApi.optional(inventory.ps, 'GetInventory')
+    if getInventory then
+        return getInventory(inventory.ps, id) or {}
     end
     items = {}
     if type(id) == 'number' then
@@ -47,17 +47,19 @@ function inventory.GetInventoryItems(id)
 end
 
 function inventory.GetItemCount(id, item, metadata)
-    if not metadata and type(id) == 'number' and inventory.ps.GetItemCount then
-        return inventory.ps:GetItemCount(id, item) or 0
+    local getItemCount = not metadata and type(id) == 'number' and InventoryApi.optional(inventory.ps, 'GetItemCount')
+    if getItemCount then
+        return getItemCount(inventory.ps, id, item) or 0
     end
     return InventoryApi.countMatching(inventory.GetInventoryItems(id), item, metadata)
 end
 
-function inventory.HasItem(id, item, count)
-    if inventory.ps.HasItem then
-        return inventory.ps:HasItem(id, item, count or 1) == true
+function inventory.HasItem(id, item, count, metadata)
+    local hasItem = not metadata and InventoryApi.optional(inventory.ps, 'HasItem')
+    if hasItem then
+        return hasItem(inventory.ps, id, item, count or 1) == true
     end
-    return inventory.GetItemCount(id, item) >= (count or 1)
+    return inventory.GetItemCount(id, item, metadata) >= (count or 1)
 end
 
 function inventory.GetSlot(id, slot)

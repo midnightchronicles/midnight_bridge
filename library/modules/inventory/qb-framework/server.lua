@@ -47,16 +47,14 @@ function inventory.RemoveItem(id, item, count, metadata, slot)
     if not player then
         return false
     end
-    if not slot and metadata then
-        for _, entry in pairs(inventory.itemsOf(id)) do
-            if entry.name == item and MidnightUtil.metadataMatches(MidnightUtil.itemMetadata(entry), metadata) then
-                slot = entry.slot
-                break
-            end
-        end
-        if not slot then
-            return false
-        end
+    if metadata then
+        local functions = player.Functions
+        local plan = InventoryApi.planRemoval(inventory.itemsOf(id), item, count, metadata, slot)
+        return InventoryApi.runRemoval(plan, function(part)
+            return functions.RemoveItem(item, part.count, part.slot)
+        end, function(part)
+            functions.AddItem(item, part.count, part.slot, part.metadata)
+        end)
     end
     return player.Functions.RemoveItem(item, count or 1, slot) and true or false
 end

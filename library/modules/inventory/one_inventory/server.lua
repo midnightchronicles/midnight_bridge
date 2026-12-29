@@ -27,18 +27,29 @@ function inventory.AddItem(id, item, count, metadata, slot)
     return inventory.inv:AddItem(inventory.resolveInv(id), item, count, metadata, slot) and true or false
 end
 
+-- one_inventory does not match an item when only some of its metadata is given.
+-- Matching here lets HasItem, GetItemCount and RemoveItem find it from just the fields passed in.
 function inventory.RemoveItem(id, item, count, metadata, slot)
-    return inventory.inv:RemoveItem(inventory.resolveInv(id), item, count, metadata, slot) and true or false
+    local inv = inventory.resolveInv(id)
+    if metadata then
+        local plan = InventoryApi.planRemoval(inventory.GetInventoryItems(id), item, count, metadata, slot)
+        return InventoryApi.runRemoval(plan, function(part)
+            return (inventory.inv:RemoveItem(inv, item, part.count, nil, part.slot))
+        end, function(part)
+            inventory.AddItem(id, item, part.count, part.metadata, part.slot)
+        end)
+    end
+    return inventory.inv:RemoveItem(inv, item, count, nil, slot) and true or false
 end
 
 function inventory.GetItemCount(id, item, metadata)
-    return inventory.inv:GetItemCount(inventory.resolveInv(id), item, metadata) or 0
+    if metadata then
+        return InventoryApi.countMatching(inventory.GetInventoryItems(id), item, metadata)
+    end
+    return inventory.inv:GetItemCount(inventory.resolveInv(id), item) or 0
 end
 
 function inventory.HasItem(id, item, count, metadata)
-    if inventory.inv.HasItem then
-        return inventory.inv:HasItem(inventory.resolveInv(id), item, count, metadata) == true
-    end
     return inventory.GetItemCount(id, item, metadata) >= (count or 1)
 end
 

@@ -1,5 +1,5 @@
 -- Resolves Config "auto" pins and publishes Config.Providers.
--- Prefer started resources, then installed-but-not-started, then fallback.
+-- Prefer started resources, then names another resource provides, then installed-but-not-started, then fallback.
 -- qb-framework and esx-framework stay manual-only inventory fallbacks.
 
 local modules = {
@@ -108,9 +108,51 @@ local modules = {
     },
 }
 
+-- GetResourceState also says 'started' for a name that another resource `provide`s. one_inventory
+-- provides ox_inventory, for example, so real resource names have to be checked first.
+local installed = {}
+for i = 0, GetNumResources() - 1 do
+    local name = GetResourceByFindIndex(i)
+    if name then
+        installed[name] = true
+    end
+end
+
+local function isStarted(name)
+    return installed[name] and GetResourceState(name) == 'started'
+end
+
+local function provides(resource, name)
+    for i = 0, (GetNumResourceMetadata(resource, 'provide') or 0) - 1 do
+        if GetResourceMetadata(resource, 'provide', i) == name then
+            return true
+        end
+    end
+
+    return false
+end
+
+-- A stopped resource also reads as 'started' while another one provides its name, so the provider wins.
+local function isReplaced(entry, name)
+    for i = 1, #entry do
+        local other = entry[i]
+        if other ~= name and isStarted(other) and provides(other, name) then
+            return true
+        end
+    end
+
+    return false
+end
+
 local function resolveAuto(entry, value)
     if value ~= nil and value ~= 'auto' then
         return value
+    end
+
+    for i = 1, #entry do
+        if isStarted(entry[i]) and not isReplaced(entry, entry[i]) then
+            return entry[i]
+        end
     end
 
     for i = 1, #entry do

@@ -9,12 +9,30 @@ function inventory.AddItem(id, item, count, metadata, slot)
     return inventory.ox:AddItem(id, item, count, metadata, slot) and true or false
 end
 
+-- ox_inventory treats text metadata as the item's type.
+local function toTable(metadata)
+    return type(metadata) == 'string' and { type = metadata } or metadata
+end
+
+-- ox_inventory removes on an exact metadata match but counts on a partial one, comparing values only.
+-- Matching here keeps HasItem, GetItemCount and RemoveItem in agreement.
 function inventory.RemoveItem(id, item, count, metadata, slot)
-    return inventory.ox:RemoveItem(id, item, count, metadata, slot) and true or false
+    if metadata then
+        local plan = InventoryApi.planRemoval(inventory.GetInventoryItems(id), item, count, toTable(metadata), slot)
+        return InventoryApi.runRemoval(plan, function(part)
+            return inventory.ox:RemoveItem(id, item, part.count, nil, part.slot)
+        end, function(part)
+            inventory.AddItem(id, item, part.count, part.metadata, part.slot)
+        end)
+    end
+    return inventory.ox:RemoveItem(id, item, count, nil, slot) and true or false
 end
 
 function inventory.GetItemCount(id, item, metadata)
-    return inventory.ox:GetItemCount(id, item, metadata, false) or 0
+    if metadata then
+        return InventoryApi.countMatching(inventory.GetInventoryItems(id), item, toTable(metadata))
+    end
+    return inventory.ox:GetItemCount(id, item) or 0
 end
 
 function inventory.CanCarryItem(id, item, count, metadata)

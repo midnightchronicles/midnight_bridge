@@ -9,8 +9,9 @@ function callback.Await(name, src, ...)
 end
 
 function callback.Trigger(target, name, cb, ...)
-    if type(cb) == 'function' then
-        lib.callback(name, target, cb, ...)
+    local handler = toFunction(cb)
+    if handler then
+        lib.callback(name, target, handler, ...)
         return
     end
     return lib.callback.await(name, target, ...)

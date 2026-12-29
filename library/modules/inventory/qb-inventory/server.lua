@@ -11,8 +11,9 @@ function inventory.stashItems(id)
 end
 
 function inventory.playerItems(src)
-    if inventory.qbi.GetPlayerInventory then
-        return inventory.qbi:GetPlayerInventory(src) or {}
+    local getPlayerInventory = InventoryApi.optional(inventory.qbi, 'GetPlayerInventory')
+    if getPlayerInventory then
+        return getPlayerInventory(inventory.qbi, src) or {}
     end
     items = {}
     for slot = 1, 80 do
@@ -47,14 +48,13 @@ function inventory.AddItem(id, item, count, metadata, slot)
 end
 
 function inventory.RemoveItem(id, item, count, metadata, slot)
-    if not slot and metadata then
-        items = inventory.isPlayer(id) and inventory.playerItems(id) or inventory.stashItems(id)
-        for key, entry in pairs(items) do
-            if entry.name == item and MidnightUtil.metadataMatches(MidnightUtil.itemMetadata(entry), metadata) then
-                slot = entry.slot or tonumber(key)
-                break
-            end
-        end
+    if metadata then
+        local plan = InventoryApi.planRemoval(inventory.GetInventoryItems(id), item, count, metadata, slot)
+        return InventoryApi.runRemoval(plan, function(part)
+            return inventory.qbi:RemoveItem(id, item, part.count, part.slot, 'midnight_bridge')
+        end, function(part)
+            inventory.AddItem(id, item, part.count, part.metadata, part.slot)
+        end)
     end
     return inventory.qbi:RemoveItem(id, item, count, slot, 'midnight_bridge') and true or false
 end
@@ -67,8 +67,9 @@ function inventory.GetInventoryItems(id)
 end
 
 function inventory.GetItemCount(id, item, metadata)
-    if inventory.isPlayer(id) and not metadata and inventory.qbi.GetItemCount then
-        return inventory.qbi:GetItemCount(id, item) or 0
+    local getItemCount = inventory.isPlayer(id) and not metadata and InventoryApi.optional(inventory.qbi, 'GetItemCount')
+    if getItemCount then
+        return getItemCount(inventory.qbi, id, item) or 0
     end
     return InventoryApi.countMatching(inventory.GetInventoryItems(id), item, metadata)
 end
@@ -92,8 +93,9 @@ function inventory.SetMetadata(id, slot, metadata)
 end
 
 function inventory.CanCarryItem(id, item, count)
-    if inventory.qbi.CanAddItem then
-        return inventory.qbi:CanAddItem(id, item, count) ~= false
+    local canAddItem = InventoryApi.optional(inventory.qbi, 'CanAddItem')
+    if canAddItem then
+        return canAddItem(inventory.qbi, id, item, count) ~= false
     end
     return true
 end

@@ -123,6 +123,20 @@ function MidnightHost.wrapInventory(api)
             end
             return false
         end
+
+        -- Answers library/modules/inventory/client.lua. Players can only read their own items.
+        lib.callback.register('midnight_bridge:inventory:getItems', function(src)
+            local ok, items = pcall(api.GetInventoryItems, src)
+            return ok and items or {}
+        end)
+
+        lib.callback.register('midnight_bridge:inventory:getDefinition', function(_, itemName)
+            if not api.Items or (itemName ~= nil and type(itemName) ~= 'string') then
+                return nil
+            end
+            local ok, result = pcall(api.Items, itemName)
+            return ok and result or nil
+        end)
     end
 
     return api
@@ -626,95 +640,44 @@ exports('GetModule', function(moduleName)
     return MidnightHostGetModule(moduleName)
 end)
 
-function MidnightHost.wrapExportModule(hostApi)
-    if type(hostApi) ~= 'table' then
-        return hostApi
-    end
-    wrapped = {}
-    for name, value in pairs(hostApi) do
-        valueType = type(value)
-        if valueType == 'function' or valueType == 'table' then
-            wrapped[name] = function(...)
-                return value(...)
-            end
-        else
-            wrapped[name] = value
-        end
-    end
-    return setmetatable(wrapped, {
-        __index = function(self, key)
-            value = hostApi[key]
-            if value == nil then
-                return nil
-            end
-            valueType = type(value)
-            if valueType == 'function' or valueType == 'table' then
-                method = function(...)
-                    return value(...)
-                end
-                self[key] = method
-                return method
-            end
-            self[key] = value
-            return value
-        end,
-    })
-end
+local BRIDGE_MODULES = {
+    Framework = 'framework',
+    Inventory = 'inventory',
+    Notify = 'notify',
+    TextUI = 'textui',
+    Inputs = 'inputs',
+    Input = 'inputs',
+    Target = 'target',
+    Dispatch = 'dispatch',
+    Banking = 'banking',
+    Menu = 'menu',
+    Progress = 'progress',
+    UI = 'ui',
+    Callback = 'callback',
+}
 
+-- Metatables do not survive an export call, so everything has to be a plain field here.
 exports('GetBridge', function()
-    return setmetatable({
+    local resourceName = GetInvokingResource() or GetCurrentResourceName()
+    local function locale(key, ...)
+        return MidnightLocale(resourceName, key, ...)
+    end
+
+    local bridge = {
         name = 'midnight_bridge',
         context = IsDuplicityVersion() and 'server' or 'client',
-        resource = GetInvokingResource() or 'midnight_bridge',
+        resource = resourceName,
         isHost = false,
-        Locale = function(key, ...)
-            resourceName = GetInvokingResource() or GetCurrentResourceName()
-            return MidnightLocale(resourceName, key, ...)
-        end,
-    }, {
-        __index = function(self, key)
-            if key == 'Language' then
-                language = { Locale = self.Locale }
-                rawset(self, 'Language', language)
-                return language
-            end
-            if key == 'getPlayerFromId' then
-                method = function(src)
-                    return self.Framework.GetPlayer(src)
-                end
-                rawset(self, 'getPlayerFromId', method)
-                return method
-            end
-            if key == 'getJob' then
-                method = function(player)
-                    return self.Framework.GetJob(player)
-                end
-                rawset(self, 'getJob', method)
-                return method
-            end
-            moduleName = ({
-                Framework = 'framework',
-                Inventory = 'inventory',
-                Notify = 'notify',
-                TextUI = 'textui',
-                Inputs = 'inputs',
-                Input = 'inputs',
-                Target = 'target',
-                Dispatch = 'dispatch',
-                Banking = 'banking',
-                Menu = 'menu',
-                Progress = 'progress',
-                UI = 'ui',
-                Callback = 'callback',
-            })[key]
-            if not moduleName then
-                return nil
-            end
-            api = MidnightHost.wrapExportModule(MidnightHostGetModule(moduleName))
-            rawset(self, key, api)
-            return api
-        end,
-    })
+        Locale = locale,
+        Language = { Locale = locale },
+    }
+    for key, moduleName in pairs(BRIDGE_MODULES) do
+        bridge[key] = MidnightHostGetModule(moduleName)
+    end
+
+    bridge.getPlayerFromId = bridge.Framework.GetPlayer
+    bridge.getJob = bridge.Framework.GetJob
+    return bridge
 end)
 
 exports('GetProviders', function()

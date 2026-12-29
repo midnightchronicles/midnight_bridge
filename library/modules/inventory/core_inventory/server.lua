@@ -22,7 +22,10 @@ end
 
 function inventory.Items(itemName)
     list = inventory.core:getItemsList() or {}
-    return itemName and list[itemName] or list
+    if itemName then
+        return list[itemName]
+    end
+    return list
 end
 
 function inventory.AddItem(id, item, count, metadata)
@@ -33,12 +36,12 @@ end
 function inventory.RemoveItem(id, item, count, metadata, slot)
     count = count or 1
     if slot or metadata then
-        for contentKey, entry in pairs(inventory.itemsOf(id)) do
-            if entry.name == item and (not slot or entry.slot == slot) and MidnightUtil.metadataMatches(MidnightUtil.itemMetadata(entry), metadata) then
-                return inventory.core:removeItemExact(inventory.resolveInv(id), contentKey, count) and true or false
-            end
-        end
-        return false
+        local plan = InventoryApi.planRemoval(inventory.itemsOf(id), item, count, metadata, slot)
+        return InventoryApi.runRemoval(plan, function(part)
+            return inventory.core:removeItemExact(inventory.resolveInv(id), part.key, part.count)
+        end, function(part)
+            inventory.AddItem(id, item, part.count, part.metadata)
+        end)
     end
     inventoryType = type(id) == 'string' and 'stash' or nil
     return inventory.core:removeItem(inventory.resolveInv(id), item, count, inventoryType) and true or false
@@ -49,8 +52,9 @@ function inventory.GetInventoryItems(id)
 end
 
 function inventory.GetItemCount(id, item, metadata)
-    if not metadata and inventory.core.getItemCount then
-        return inventory.core:getItemCount(inventory.resolveInv(id), item) or 0
+    local getItemCount = not metadata and InventoryApi.optional(inventory.core, 'getItemCount')
+    if getItemCount then
+        return getItemCount(inventory.core, inventory.resolveInv(id), item) or 0
     end
     return InventoryApi.countMatching(inventory.itemsOf(id), item, metadata)
 end

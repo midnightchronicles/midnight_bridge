@@ -17,9 +17,13 @@ function inventory.AddItem(id, item, count, metadata, slot)
 end
 
 function inventory.RemoveItem(id, item, count, metadata, slot)
-    if not slot and metadata and inventory.origin.getItem then
-        match = inventory.origin:getItem(id, item, metadata)
-        slot = match and match.slot
+    if metadata then
+        local plan = InventoryApi.planRemoval(inventory.GetInventoryItems(id), item, count, metadata, slot)
+        return InventoryApi.runRemoval(plan, function(part)
+            return inventory.origin:removeItem(id, item, part.count, part.slot)
+        end, function(part)
+            inventory.AddItem(id, item, part.count, part.metadata, part.slot)
+        end)
     end
     return inventory.origin:removeItem(id, item, count or 1, slot) and true or false
 end

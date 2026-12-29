@@ -14,8 +14,12 @@ function inventory.RemoveItem(id, item, count, metadata, slot)
 end
 
 function inventory.GetItemCount(id, item, metadata)
-    if metadata and inventory.mInv.Search then
-        return inventory.mInv:Search(id, 'count', item, metadata) or 0
+    if metadata then
+        local search = InventoryApi.optional(inventory.mInv, 'Search')
+        if search then
+            return search(inventory.mInv, id, 'count', item, metadata) or 0
+        end
+        return InventoryApi.countMatching(inventory.GetInventoryItems(id), item, metadata)
     end
     return inventory.mInv:GetItemCount(id, item) or 0
 end
@@ -24,8 +28,9 @@ function inventory.HasItem(id, item, count, metadata)
     if metadata then
         return inventory.GetItemCount(id, item, metadata) >= (count or 1)
     end
-    if inventory.mInv.HasItem then
-        return inventory.mInv:HasItem(id, item, count or 1) == true
+    local hasItem = InventoryApi.optional(inventory.mInv, 'HasItem')
+    if hasItem then
+        return hasItem(inventory.mInv, id, item, count or 1) == true
     end
     return inventory.GetItemCount(id, item) >= (count or 1)
 end

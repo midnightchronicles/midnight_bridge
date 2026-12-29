@@ -161,7 +161,7 @@ function MidnightUtil.metadataMatches(actual, expected)
         return false
     end
     for key, value in pairs(expected) do
-        if actual[key] ~= value then
+        if not MidnightUtil.metadataMatches(actual[key], value) then
             return false
         end
     end

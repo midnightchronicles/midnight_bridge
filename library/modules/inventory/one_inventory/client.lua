@@ -8,8 +8,12 @@ function inventory.Items(itemName)
     return inv:GetAllItemDefinitions()
 end
 
+-- Matched here so that only some of the metadata can be given, the same as on the server.
 function inventory.GetItemCount(item, metadata)
-    return inv:GetItemCount(item, metadata) or 0
+    if metadata then
+        return InventoryApi.countMatching(inventory.GetInventoryItems(), item, metadata)
+    end
+    return inv:GetItemCount(item) or 0
 end
 
 function inventory.HasItem(item, count, metadata)

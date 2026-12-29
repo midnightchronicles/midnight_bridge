@@ -19,7 +19,10 @@ end
 
 function inventory.Items(itemName)
     list = inventory.codem:GetItemList() or {}
-    return itemName and list[itemName] or list
+    if itemName then
+        return list[itemName]
+    end
+    return list
 end
 
 function inventory.AddItem(id, item, count, metadata, slot)
@@ -58,32 +61,33 @@ end
 function inventory.RemoveItem(id, item, count, metadata, slot)
     count = count or 1
     if inventory.isPlayer(id) then
-        if not slot and metadata then
-            matches = inventory.codem:GetItemsByName(id, item) or {}
-            for _, entry in pairs(matches) do
-                if MidnightUtil.metadataMatches(MidnightUtil.itemMetadata(entry), metadata) then
-                    slot = entry.slot
-                    break
-                end
-            end
+        if metadata then
+            local plan = InventoryApi.planRemoval(inventory.playerItems(id), item, count, metadata, slot)
+            return InventoryApi.runRemoval(plan, function(part)
+                return inventory.codem:RemoveItem(id, item, part.count, part.slot)
+            end, function(part)
+                inventory.AddItem(id, item, part.count, part.metadata, part.slot)
+            end)
         end
         return inventory.codem:RemoveItem(id, item, count, slot) and true or false
     end
 
-    items = inventory.stashItems(id)
-    for key, entry in pairs(items) do
-        if entry.name == item and (not slot or (entry.slot or tonumber(key)) == slot) and MidnightUtil.metadataMatches(MidnightUtil.itemMetadata(entry), metadata) then
-            amount = entry.amount or entry.count or 0
-            if amount <= count then
-                items[key] = nil
-            else
-                entry.amount = amount - count
-            end
-            inventory.codem:UpdateStash(id, items)
-            return true
+    local items = inventory.stashItems(id)
+    local plan = InventoryApi.planRemoval(items, item, count, metadata, slot)
+    if not plan then
+        return false
+    end
+    for i = 1, #plan do
+        local entry = items[plan[i].key]
+        local left = MidnightUtil.itemAmount(entry) - plan[i].count
+        if left <= 0 then
+            items[plan[i].key] = nil
+        else
+            entry.amount = left
         end
     end
-    return false
+    inventory.codem:UpdateStash(id, items)
+    return true
 end
 
 function inventory.GetInventoryItems(id)
@@ -94,8 +98,9 @@ function inventory.GetInventoryItems(id)
 end
 
 function inventory.GetItemCount(id, item, metadata)
-    if inventory.isPlayer(id) and not metadata and inventory.codem.GetItemsTotalAmount then
-        return inventory.codem:GetItemsTotalAmount(id, item) or 0
+    local getTotal = inventory.isPlayer(id) and not metadata and InventoryApi.optional(inventory.codem, 'GetItemsTotalAmount')
+    if getTotal then
+        return getTotal(inventory.codem, id, item) or 0
     end
     return InventoryApi.countMatching(inventory.GetInventoryItems(id), item, metadata)
 end
